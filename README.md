@@ -80,12 +80,14 @@ powershell -ExecutionPolicy Bypass -File test\run-tests.ps1 -Test test\balance.m
 powershell -ExecutionPolicy Bypass -File test\run-tests.ps1 -Test test\perf.mjs      # FPS на десктопе и телефоне
 powershell -ExecutionPolicy Bypass -File test\run-tests.ps1 -Test test\file-test.mjs # запуск с диска (file://)
 powershell -ExecutionPolicy Bypass -File test\run-tests.ps1 -Test test\promo.mjs     # финальные скриншоты
+powershell -ExecutionPolicy Bypass -File test\run-tests.ps1 -Test test\live-test.mjs # проверка опубликованной страницы на GitHub Pages
 ```
 
 `run-tests.ps1` сам запускает браузер с отладочным портом, ждёт его и закрывает после теста. Если `node` не в `PATH`, укажите путь: `-Node "C:\...\node.exe"`.
 
 - `test\harness.mjs` — локальный статический сервер, подключение по CDP, скриншоты, сбор ошибок консоли.
 - `test\smoke.mjs` — 50 проверок: меню, старт, клавиатура, пауза, ёлка/снеговик/сугроб, щит, неуязвимость, снежинки, магнит, бонусы, проигрыш, «Ещё раз», сохранение рекорда, звук, 180 секунд на автопилоте, портрет и альбом на телефоне, свайп.
+- `test\live-test.mjs` — открывает опубликованную страницу на GitHub Pages и проверяет запуск игры и сбор снежинок.
 - `window.VatrushkaDebug` — отладочный API игры (состояние, симуляция, спавн препятствий для тестов). В обычной игре не используется.
 
 Результаты последнего прогона:
@@ -93,4 +95,5 @@ powershell -ExecutionPolicy Bypass -File test\run-tests.ps1 -Test test\promo.mjs
 - смоук-тест — **50 из 50 проверок, 0 ошибок в консоли**;
 - автопилот — **8 заездов × 240 с, 0 столкновений**;
 - FPS в headless-Edge — **57–60** на десктопе и телефоне;
-- запуск с диска (`file://`) — **работает**.
+- запуск с диска (`file://`) — **работает**;
+- живая страница на GitHub Pages — **открывается и играется, 0 ошибок в консоли**.
