@@ -113,6 +113,16 @@
     ctx.closePath();
   }
 
+  // Палитра «Классики» — на случай, если скин не передан
+  var FALLBACK_SKIN = {
+    light: '#FFC474', mid: '#FF8240', deep: '#D23C20', side: '#B22E19', rim: 'rgba(160,45,22,0.75)',
+    band: 'rgba(255,231,194,0.92)', seam: 'rgba(170,50,25,0.28)',
+    scarf: '#2AA7BA', scarfDark: '#1E8A9E', scarfLight: 'rgba(150,235,245,0.75)',
+    hole1: '#5E8CC9', hole2: '#1C3763', holeShadow: 'rgba(120,30,15,0.55)', holeRim: '#FFE1B5',
+    valve: '#FFE3B5', valveRim: 'rgba(150,45,22,0.8)',
+    face: '#3B1A0E', glint: '#FFFFFF'
+  };
+
   /* ============================ ФОН ============================ */
 
   var Art = {};
@@ -181,6 +191,8 @@
   Art.player = function (ctx, p, t) {
     var r = p.r;
     var mood = p.mood || 'normal';
+    var sk = p.skin || FALLBACK_SKIN;
+    var lift = clamp(p.lift || 0, 0, 1);
     ctx.save();
     ctx.translate(p.x, p.y);
 
@@ -200,9 +212,15 @@
       }
     }
 
-    // тень на снегу
-    ctx.fillStyle = 'rgba(30,60,100,0.20)';
-    ctx.beginPath(); ctx.ellipse(2, r * 0.74, r * 1.0, r * 0.36, 0, 0, TAU); ctx.fill();
+    // тень на снегу (в полёте — дальше и мягче)
+    ctx.fillStyle = 'rgba(30,60,100,' + (0.20 - 0.09 * lift).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(2, r * (0.74 + 0.34 * lift), r * (1.0 + 0.16 * lift), r * (0.36 - 0.06 * lift), 0, 0, TAU); ctx.fill();
+
+    // в полёте ватрушка поднимается и становится ближе к зрителю
+    if (lift > 0) {
+      ctx.translate(0, -r * 0.62 * lift);
+      ctx.scale(1 + 0.3 * lift, 1 + 0.3 * lift);
+    }
 
     var tilt = clamp((p.vx || 0) / 420, -1, 1) * 0.2;
     ctx.rotate(tilt);
@@ -214,17 +232,17 @@
     if (p.invuln > 0) ctx.globalAlpha *= 0.5 + 0.42 * Math.abs(Math.sin(t * 21));
 
     // хвостики шарфа (позади)
-    var flap = Math.sin(t * 7) * 0.22;
+    var flap = Math.sin(t * (7 + 6 * lift)) * (0.22 + 0.16 * lift);
     ctx.save();
     ctx.translate(r * 0.16, -r * 0.56);
     ctx.rotate(flap);
-    ctx.fillStyle = '#2AA7BA';
+    ctx.fillStyle = sk.scarf;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.bezierCurveTo(r * 0.25, -r * 0.3, r * 0.52, -r * 0.26, r * 0.8, -r * 0.58);
     ctx.bezierCurveTo(r * 0.62, -r * 0.14, r * 0.38, -r * 0.02, 0, 0);
     ctx.fill();
-    ctx.fillStyle = '#1E8A9E';
+    ctx.fillStyle = sk.scarfDark;
     ctx.beginPath();
     ctx.moveTo(0, r * 0.05);
     ctx.bezierCurveTo(r * 0.3, -r * 0.05, r * 0.55, r * 0.05, r * 0.96, -r * 0.12);
@@ -233,17 +251,17 @@
     ctx.restore();
 
     // нижний бортик (толщина)
-    ctx.fillStyle = '#B22E19';
+    ctx.fillStyle = sk.side;
     ctx.beginPath(); ctx.arc(0, r * 0.11, r, 0, TAU); ctx.fill();
 
     // корпус
     var ring = ctx.createRadialGradient(-r * 0.36, -r * 0.42, r * 0.1, 0, 0, r * 1.08);
-    ring.addColorStop(0, '#FFC474');
-    ring.addColorStop(0.42, '#FF8240');
-    ring.addColorStop(1, '#D23C20');
+    ring.addColorStop(0, sk.light);
+    ring.addColorStop(0.42, sk.mid);
+    ring.addColorStop(1, sk.deep);
     ctx.fillStyle = ring;
     ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(160,45,22,0.75)';
+    ctx.strokeStyle = sk.rim;
     ctx.lineWidth = Math.max(1.4, r * 0.055);
     ctx.stroke();
 
@@ -251,15 +269,56 @@
     ctx.save();
     ctx.beginPath(); ctx.arc(0, 0, r * 0.97, 0, TAU); ctx.clip();
     var roll = p.roll || 0;
-    ctx.strokeStyle = 'rgba(255,231,194,0.92)';
-    ctx.lineWidth = r * 0.13;
-    ctx.lineCap = 'round';
-    ctx.setLineDash([r * 0.22, r * 0.28]);
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.8, roll, roll + TAU); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(170,50,25,0.28)';
+    var s;
+    if (sk.rainbow) {
+      // радужные сектора
+      var rb = ['#FF5E6C', '#FF9A4D', '#FFD24A', '#7ED957', '#4DB8FF', '#7C6BFF', '#E86BFF', '#FF7EB6'];
+      for (var wI = 0; wI < 8; wI++) {
+        var a0 = roll * 0.55 + wI * TAU / 8;
+        var a1 = a0 + TAU / 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.985, a0, a1);
+        ctx.arc(0, 0, r * 0.5, a1, a0, true);
+        ctx.closePath();
+        ctx.fillStyle = rb[wI];
+        ctx.fill();
+      }
+      ctx.strokeStyle = sk.band;
+      ctx.lineWidth = r * 0.075;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([r * 0.22, r * 0.3]);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.8, roll, roll + TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (sk.stars) {
+      // звёздная ночь
+      ctx.strokeStyle = sk.band;
+      ctx.lineWidth = r * 0.07;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, TAU); ctx.stroke();
+      var stI, stA, stR;
+      for (stI = 0; stI < 9; stI++) {
+        stA = roll * 0.8 + stI * TAU / 9 + 0.3;
+        stR = r * (stI % 2 ? 0.9 : 0.67);
+        drawSparkle(ctx, Math.cos(stA) * stR, Math.sin(stA) * stR, r * (stI % 2 ? 0.075 : 0.06), sk.starColor || '#FFFFFF', stA);
+      }
+      ctx.save();
+      ctx.globalAlpha *= 0.7;
+      ctx.fillStyle = sk.starColor || '#FFFFFF';
+      for (stI = 0; stI < 10; stI++) {
+        stA = -roll * 0.5 + stI * TAU / 10;
+        ctx.beginPath(); ctx.arc(Math.cos(stA) * r * 0.44, Math.sin(stA) * r * 0.44, r * 0.022, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = sk.band;
+      ctx.lineWidth = r * 0.13;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([r * 0.22, r * 0.28]);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.8, roll, roll + TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = sk.seam;
     ctx.lineWidth = Math.max(1, r * 0.035);
-    for (var s = 0; s < 10; s++) {
+    for (s = 0; s < 10; s++) {
       var sa = roll * 0.6 + s * TAU / 10;
       ctx.beginPath();
       ctx.moveTo(Math.cos(sa) * r * 0.56, Math.sin(sa) * r * 0.56);
@@ -276,24 +335,24 @@
     ctx.restore();
 
     // шарф поперёк спины
-    ctx.strokeStyle = '#2AA7BA';
+    ctx.strokeStyle = sk.scarf;
     ctx.lineWidth = r * 0.19;
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(0, r * 0.06, r * 0.7, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
-    ctx.strokeStyle = 'rgba(150,235,245,0.75)';
+    ctx.strokeStyle = sk.scarfLight;
     ctx.lineWidth = r * 0.05;
     ctx.beginPath(); ctx.arc(0, r * 0.06, r * 0.72, Math.PI * 1.24, Math.PI * 1.76); ctx.stroke();
 
     // отверстие-сиденье
     var hx = 0, hy = -r * 0.18;
-    ctx.fillStyle = 'rgba(120,30,15,0.55)';
+    ctx.fillStyle = sk.holeShadow;
     ctx.beginPath(); ctx.ellipse(hx + r * 0.02, hy + r * 0.07, r * 0.41, r * 0.32, 0, 0, TAU); ctx.fill();
     var hole = ctx.createRadialGradient(hx - r * 0.1, hy - r * 0.1, r * 0.05, hx, hy, r * 0.44);
-    hole.addColorStop(0, '#5E8CC9');
-    hole.addColorStop(1, '#1C3763');
+    hole.addColorStop(0, sk.hole1);
+    hole.addColorStop(1, sk.hole2);
     ctx.fillStyle = hole;
     ctx.beginPath(); ctx.ellipse(hx, hy, r * 0.37, r * 0.28, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#FFE1B5';
+    ctx.strokeStyle = sk.holeRim;
     ctx.lineWidth = r * 0.06;
     ctx.stroke();
     ctx.strokeStyle = 'rgba(134,174,226,0.55)';
@@ -301,10 +360,16 @@
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.ellipse(hx, hy + r * 0.03, r * 0.27, r * 0.2, 0, Math.PI * 1.12, Math.PI * 1.42); ctx.stroke();
 
+    // светлая «мордашка» для пёстрых скинов
+    if (sk.facePlate) {
+      ctx.fillStyle = sk.facePlate;
+      ctx.beginPath(); ctx.ellipse(0, r * 0.58, r * 0.56, r * 0.3, 0, 0, TAU); ctx.fill();
+    }
+
     // лицо на переднем бортике
     var ey = r * 0.47, ex = r * 0.27, eyeR = r * 0.118;
-    ctx.fillStyle = '#3B1A0E';
-    ctx.strokeStyle = '#3B1A0E';
+    ctx.fillStyle = sk.face;
+    ctx.strokeStyle = sk.face;
     ctx.lineCap = 'round';
     if (mood === 'happy') {
       ctx.lineWidth = Math.max(1.7, r * 0.08);
@@ -332,9 +397,9 @@
       });
     } else {
       [-1, 1].forEach(function (sgn) {
-        ctx.fillStyle = '#3B1A0E';
+        ctx.fillStyle = sk.face;
         ctx.beginPath(); ctx.ellipse(sgn * ex, ey, eyeR, eyeR * 1.2, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = sk.glint;
         ctx.beginPath(); ctx.arc(sgn * ex - eyeR * 0.34, ey - eyeR * 0.42, eyeR * 0.36, 0, TAU); ctx.fill();
       });
     }
@@ -347,25 +412,58 @@
     var my = r * 0.6;
     if (mood === 'happy') {
       var mw = r * 0.19;
-      ctx.fillStyle = '#3B1A0E';
+      ctx.fillStyle = sk.face;
       ctx.beginPath(); ctx.arc(0, my, mw, 0, Math.PI); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#FF9AA2';
       ctx.beginPath(); ctx.arc(0, my + mw * 0.3, mw * 0.55, 0, Math.PI); ctx.closePath(); ctx.fill();
     } else if (mood === 'hurt' || mood === 'dizzy') {
-      ctx.fillStyle = '#3B1A0E';
+      ctx.fillStyle = sk.face;
       ctx.beginPath(); ctx.ellipse(0, my + r * 0.02, r * 0.075, r * 0.095, 0, 0, TAU); ctx.fill();
     } else {
-      ctx.strokeStyle = '#3B1A0E';
+      ctx.strokeStyle = sk.face;
       ctx.lineWidth = Math.max(1.7, r * 0.07);
       ctx.beginPath(); ctx.arc(0, my - r * 0.06, r * 0.16, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
     }
 
     // клапан
-    ctx.fillStyle = '#FFE3B5';
+    ctx.fillStyle = sk.valve;
     ctx.beginPath(); ctx.arc(r * 0.72, r * 0.52, r * 0.11, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(150,45,22,0.8)';
+    ctx.strokeStyle = sk.valveRim;
     ctx.lineWidth = Math.max(1, r * 0.04);
     ctx.stroke();
+
+    // корона (скин «Снежная королева»)
+    if (sk.crown) {
+      ctx.save();
+      ctx.translate(0, -r * 0.86);
+      ctx.rotate(Math.sin(t * 2.2) * 0.06);
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = '#FFD75E';
+      ctx.strokeStyle = '#B7791F';
+      ctx.lineWidth = Math.max(1.2, r * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.3, r * 0.14);
+      ctx.lineTo(-r * 0.38, -r * 0.14);
+      ctx.lineTo(-r * 0.16, 0);
+      ctx.lineTo(0, -r * 0.24);
+      ctx.lineTo(r * 0.16, 0);
+      ctx.lineTo(r * 0.38, -r * 0.14);
+      ctx.lineTo(r * 0.3, r * 0.14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // самоцветы и шарики на зубцах
+      ctx.fillStyle = '#7ED0FF';
+      ctx.beginPath(); ctx.arc(0, r * 0.03, r * 0.06, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#FF7A9A';
+      ctx.beginPath(); ctx.arc(-r * 0.2, r * 0.08, r * 0.045, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.2, r * 0.08, r * 0.045, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#FFF0B8';
+      ctx.beginPath(); ctx.arc(-r * 0.38, -r * 0.14, r * 0.06, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -r * 0.24, r * 0.065, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.38, -r * 0.14, r * 0.06, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
 
     // ледяной щит
     if (p.shield) {
@@ -783,6 +881,68 @@
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, 0, 16.5, Math.PI * 1.08, Math.PI * 1.38); ctx.stroke();
       drawSparkle(ctx, 14, -15, 5.4, '#FFFFFF', t * 1.2);
+    } else if (e.type === 'trampoline') {
+      // трамплин: пухлый борт, пружинки, сетка и стрелочки «прыгай вверх»
+      var tg = ctx.createRadialGradient(0, 0, 6, 0, 0, 46);
+      tg.addColorStop(0, 'rgba(120,215,255,0.5)');
+      tg.addColorStop(0.6, 'rgba(255,220,110,0.22)');
+      tg.addColorStop(1, 'rgba(120,215,255,0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.fill();
+      var tpr = 30 + 2.2 * Math.sin(t * 5 + e.seed);
+      ctx.strokeStyle = 'rgba(70,175,235,0.8)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, 0, tpr, 0, TAU); ctx.stroke();
+      fillEllipse(ctx, 1, 22, 27, 8, 'rgba(25,70,110,0.18)');
+      // пухлый борт
+      var tg2 = ctx.createRadialGradient(-9, -10, 2, 0, 0, 27);
+      tg2.addColorStop(0, '#7FE0FF');
+      tg2.addColorStop(0.55, '#38A9E2');
+      tg2.addColorStop(1, '#1B6FA8');
+      ctx.fillStyle = tg2;
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#155C8E';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      // жёлтые сегменты борта
+      ctx.strokeStyle = '#FFE07A';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath(); ctx.arc(0, 0, 22.5, 0.2, TAU + 0.2); ctx.stroke();
+      ctx.setLineDash([]);
+      // пружинки
+      ctx.strokeStyle = 'rgba(18,65,100,0.65)';
+      ctx.lineWidth = 1.8;
+      for (var si = 0; si < 10; si++) {
+        var sAng = si * TAU / 10 + 0.31;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(sAng) * 17, Math.sin(sAng) * 17);
+        ctx.lineTo(Math.cos(sAng) * 20.5, Math.sin(sAng) * 20.5);
+        ctx.stroke();
+      }
+      // сетка
+      var tg3 = ctx.createRadialGradient(-4, -5, 1, 0, 0, 17);
+      tg3.addColorStop(0, '#3A567C');
+      tg3.addColorStop(1, '#17253C');
+      ctx.fillStyle = tg3;
+      ctx.beginPath(); ctx.arc(0, 0, 16.5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#9FD3F2';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // стрелочки «вверх»
+      ctx.lineCap = 'round';
+      var chev = [[-6, 0.95], [2, 0.65], [9, 0.4]];
+      for (var ci = 0; ci < chev.length; ci++) {
+        ctx.strokeStyle = 'rgba(160,228,255,' + chev[ci][1] + ')';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-7, chev[ci][0] + 4);
+        ctx.lineTo(0, chev[ci][0] - 4);
+        ctx.lineTo(7, chev[ci][0] + 4);
+        ctx.stroke();
+      }
+      drawSparkle(ctx, 16, -17, 5.4, '#FFFFFF', t * 1.3);
     } else {
       // магнит
       var g2 = ctx.createRadialGradient(0, 0, 6, 0, 0, 40);

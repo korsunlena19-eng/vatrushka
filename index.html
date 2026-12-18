@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#BFE3FA">
-  <meta name="description" content="Ватрушка: Зимний спуск — весёлая игра для детей и взрослых. Управляй надувной ватрушкой, объезжай ёлки, снеговиков, санки и зайцев, собирай снежинки, ледяной щит и магнит. Играется в браузере на компьютере и телефоне.">
+  <meta name="description" content="Ватрушка: Зимний спуск — весёлая игра для детей и взрослых. Управляй надувной ватрушкой, объезжай ёлки, снеговиков, санки и зайцев, собирай снежинки, покупай скины, лови трамплин, ледяной щит и магнит. Играется в браузере на компьютере и телефоне.">
   <meta property="og:title" content="Ватрушка: Зимний спуск">
-  <meta property="og:description" content="Помоги надувной ватрушке съехать с горки: объезжай препятствия, собирай снежинки и береги сердечки!">
+  <meta property="og:description" content="Помоги надувной ватрушке съехать с горки: объезжай препятствия, собирай снежинки на скины и прыгай с трамплина!">
   <meta property="og:type" content="website">
   <title>Ватрушка: Зимний спуск</title>
   <link rel="icon" type="image/svg+xml" href="assets/vatrushka.svg">
@@ -31,28 +31,50 @@
       </div>
     </header>
 
-    <div id="powerups" class="powerups" aria-live="polite"></div>
+    <div id="powerups" class="powerups">
+      <div class="powerups-inner">
+        <span id="hud-wallet-chip" class="chip chip-wallet hidden" title="Копилка снежинок">❄ <b id="hud-wallet">0</b></span>
+        <span id="hud-effects" class="effects"></span>
+      </div>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Главное меню -->
     <section id="menu" class="screen menu-screen" aria-label="Главное меню">
       <div class="menu-inner">
+        <div class="menu-top">
+          <button id="btn-skins" class="pill-btn" type="button">🎨 Скины</button>
+          <div class="wallet-pill" title="Копилка снежинок — трать их на скины"><span class="snow-ico" aria-hidden="true">❄</span><b id="wallet-count">0</b></div>
+        </div>
         <div class="menu-art" aria-hidden="true">
-          <img src="assets/vatrushka.svg" alt="" width="150" height="150" draggable="false">
+          <canvas id="menu-hero" width="320" height="320"></canvas>
         </div>
         <div class="kicker">весёлый спуск с горки</div>
         <h1>
           <span class="title-main">Ватрушка</span>
           <span class="title-sub">Зимний спуск</span>
         </h1>
-        <p class="lead">Помоги надувной ватрушке съехать с горки: объезжай ёлки, снеговиков и зайцев, собирай снежинки и береги сердечки!</p>
+        <p class="lead">Помоги надувной ватрушке съехать с горки: объезжай ёлки, снеговиков и зайцев, собирай снежинки на скины и лови трамплин!</p>
         <ul class="how">
           <li><span class="how-icon keys"><kbd>←</kbd><kbd>→</kbd></span><span>или <kbd>A</kbd>&nbsp;<kbd>D</kbd> на клавиатуре</span></li>
           <li><span class="how-icon">👆</span><span>на телефоне — веди пальцем влево и вправо</span></li>
         </ul>
         <button id="btn-play" class="btn btn-primary btn-xl" type="button">▶ С горки!</button>
         <div class="menu-best">🏆 Рекорд: <b id="menu-best">0</b></div>
-        <p class="menu-note">Сугробы не ранят, но замедляют. А заяц перебегает склон — уступи ему дорогу!</p>
+        <p class="menu-note">Сугробы замедляют, заяц перебегает склон, а трамплин подбрасывает ватрушку и несёт её далеко вперёд! Снежинки копятся в копилке — покупай на них скины.</p>
+      </div>
+    </section>
+
+    <!-- Магазин скинов -->
+    <section id="skins" class="screen skins-screen hidden" aria-label="Магазин скинов">
+      <div class="skins-panel">
+        <div class="shop-head">
+          <h2>🎨 Скины</h2>
+          <div class="wallet-pill" title="Копилка снежинок"><span class="snow-ico" aria-hidden="true">❄</span><b id="shop-wallet">0</b></div>
+        </div>
+        <p class="shop-sub">Снежинки с горки копятся в копилке. Выбирай ватрушку по душе — купленные скины остаются навсегда!</p>
+        <div id="skin-grid" class="skin-grid"></div>
+        <button id="btn-skins-close" class="btn btn-primary btn-big" type="button">Готово</button>
       </div>
     </section>
 
@@ -85,6 +107,7 @@
           <div class="stat"><span>Снежинок</span><b id="over-snow">0</b></div>
           <div class="stat"><span>Рекорд</span><b id="over-best">0</b></div>
         </div>
+        <div class="over-wallet">В копилке: <span class="snow-ico" aria-hidden="true">❄</span> <b id="over-wallet">0</b></div>
         <button id="btn-again" class="btn btn-primary btn-xl" type="button">↻ Ещё раз</button>
         <button id="btn-menu-over" class="btn" type="button">🏠 В меню</button>
       </div>

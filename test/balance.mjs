@@ -13,7 +13,7 @@ const problems = await withPage(async ({ page }) => {
     const log = await page.evaluate('VatrushkaDebug.log()');
     totalHits += log.length;
     totalSnow += res.snow;
-    console.log(`заезд ${r + 1}: ${res.gameT} с, столкновений: ${log.length}, сердечек: ${res.hearts}, очки: ${res.score}, снежинок: ${res.snow}, скорость: ${res.speed}, режим: ${res.mode}`);
+    console.log(`заезд ${r + 1}: ${res.gameT} с, столкновений: ${log.length}, сердечек: ${res.hearts}, очки: ${res.score}, снежинок: ${res.snow}, полётов: ${res.flights}, последний полёт: ${res.lastFlightMeters} м, скорость: ${res.speed}, режим: ${res.mode}`);
     for (const l of log) console.log('    удар:', JSON.stringify(l));
   }
   console.log(`ИТОГО: заездов ${RUNS} × ${SECONDS} с, столкновений ${totalHits}, снежинок ${totalSnow}`);

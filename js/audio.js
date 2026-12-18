@@ -156,6 +156,29 @@
       }
     },
 
+    /** Трамплин: пружинистое «боинг!» и свист снежного ветра. */
+    trampoline: function () {
+      tone({ f0: 180, f1: 760, dur: 0.16, vol: 0.13, type: 'sine' });
+      tone({ f0: 760, f1: 300, dur: 0.34, vol: 0.11, type: 'triangle', delay: 0.14 });
+      noise({ dur: 0.5, vol: 0.06, filter: 'bandpass', cut: 600, cut2: 2400, delay: 0.05 });
+      var notes = [659.25, 880, 1046.5];
+      for (var i = 0; i < notes.length; i++) {
+        tone({ f0: notes[i], dur: 0.18, vol: 0.06, type: 'sine', delay: 0.16 + i * 0.06 });
+      }
+    },
+
+    /** Мягкое приземление в снег. */
+    land: function () {
+      tone({ f0: 150, f1: 60, dur: 0.22, vol: 0.14, type: 'sine' });
+      noise({ dur: 0.26, vol: 0.09, filter: 'lowpass', cut: 500, cut2: 160 });
+    },
+
+    /** Не хватает снежинок на покупку. */
+    deny: function () {
+      tone({ f0: 260, f1: 210, dur: 0.12, vol: 0.08, type: 'triangle' });
+      tone({ f0: 200, f1: 150, dur: 0.16, vol: 0.08, type: 'triangle', delay: 0.1 });
+    },
+
     over: function () {
       var notes = [523.25, 392, 329.63, 261.63];
       for (var i = 0; i < notes.length; i++) {

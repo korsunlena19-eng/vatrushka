@@ -5,6 +5,11 @@
   var TAU = Math.PI * 2;
   var VH = 800;                       // виртуальная высота сцены (логические единицы)
   var BEST_KEY = 'vatrushka_best_v1';
+  var WALLET_KEY = 'vatrushka_wallet_v1';
+  var OWNED_KEY = 'vatrushka_owned_v1';
+  var SKIN_KEY = 'vatrushka_skin_v1';
+  var BOOST_TIME = 3.4;               // сколько длится полёт с трамплина, сек
+  var BOOST_MULT = 3.2;               // во столько раз быстрее летит горка в полёте
   var FONT = '"Nunito", "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif';
 
   /* ---------- вспомогательные функции ---------- */
@@ -28,8 +33,11 @@
   var elFlash = $('flash'), elHud = $('hud'), elHearts = $('hearts'), elScore = $('score');
   var elScorePill = elScore ? elScore.parentElement : null;
   var elPowerups = $('powerups'), elToast = $('toast');
-  var elMenu = $('menu'), elPause = $('pause'), elOver = $('over');
-  var elMenuBest = $('menu-best');
+  var elHudWalletChip = $('hud-wallet-chip'), elHudWallet = $('hud-wallet'), elHudEffects = $('hud-effects');
+  var elMenu = $('menu'), elPause = $('pause'), elOver = $('over'), elSkins = $('skins');
+  var elMenuBest = $('menu-best'), elMenuHero = $('menu-hero');
+  var elWalletCount = $('wallet-count'), elShopWallet = $('shop-wallet'), elOverWallet = $('over-wallet');
+  var elSkinGrid = $('skin-grid');
   var elSoundHud = $('btn-sound'), elSoundPause = $('btn-sound-pause');
   var elRecord = $('record-badge'), elOverScore = $('over-score'), elOverDist = $('over-dist');
   var elOverSnow = $('over-snow'), elOverBest = $('over-best');
@@ -58,6 +66,83 @@
   var OB_TOTAL = 0;
   (function () { for (var i = 0; i < OB_KEYS.length; i++) OB_TOTAL += OBSTACLES[OB_KEYS[i]].weight; })();
 
+  /* ---------- скины (покупаются за снежинки) ---------- */
+  var SKIN_BASE = {
+    light: '#FFC474', mid: '#FF8240', deep: '#D23C20', side: '#B22E19', rim: 'rgba(160,45,22,0.75)',
+    band: 'rgba(255,231,194,0.92)', seam: 'rgba(170,50,25,0.28)',
+    scarf: '#2AA7BA', scarfDark: '#1E8A9E', scarfLight: 'rgba(150,235,245,0.75)',
+    hole1: '#5E8CC9', hole2: '#1C3763', holeShadow: 'rgba(120,30,15,0.55)', holeRim: '#FFE1B5',
+    valve: '#FFE3B5', valveRim: 'rgba(150,45,22,0.8)',
+    face: '#3B1A0E', glint: '#FFFFFF'
+  };
+
+  function makeSkin(id, name, price, desc, overrides) {
+    var c = {}, k;
+    for (k in SKIN_BASE) {
+      if (Object.prototype.hasOwnProperty.call(SKIN_BASE, k)) c[k] = SKIN_BASE[k];
+    }
+    if (overrides) {
+      for (k in overrides) {
+        if (Object.prototype.hasOwnProperty.call(overrides, k)) c[k] = overrides[k];
+      }
+    }
+    return { id: id, name: name, price: price, desc: desc, colors: c };
+  }
+
+  var SKINS = [
+    makeSkin('classic', 'Классика', 0, 'Тёплая оранжевая с бирюзовым шарфом', null),
+    makeSkin('mint', 'Мятная', 50, 'Свежая, как морозное утро', {
+      light: '#D8FFF0', mid: '#7FE3C4', deep: '#2FAE93', side: '#1E8574', rim: 'rgba(25,110,95,0.7)',
+      band: 'rgba(255,255,255,0.95)', seam: 'rgba(30,130,110,0.25)',
+      scarf: '#FF8FB1', scarfDark: '#E0628C', scarfLight: 'rgba(255,205,220,0.8)',
+      hole1: '#7A9FE0', hole2: '#2A4785', holeShadow: 'rgba(20,60,60,0.5)', holeRim: '#FFF1D6',
+      valve: '#FFF6E6', valveRim: 'rgba(30,110,95,0.7)'
+    }),
+    makeSkin('berry', 'Ягодка', 90, 'Малиновая, с сиреневым шарфом', {
+      light: '#FFB3C7', mid: '#F0587F', deep: '#B0224B', side: '#8E1B3C', rim: 'rgba(120,25,55,0.75)',
+      band: 'rgba(255,235,240,0.95)', seam: 'rgba(130,30,60,0.3)',
+      scarf: '#7C5CFF', scarfDark: '#5B3ED6', scarfLight: 'rgba(205,190,255,0.8)',
+      hole1: '#8A7BE0', hole2: '#3A2B75', holeShadow: 'rgba(70,15,40,0.55)', holeRim: '#FFE1EC',
+      valve: '#FFE9F0', valveRim: 'rgba(120,25,55,0.75)'
+    }),
+    makeSkin('lemon', 'Лимонная', 140, 'Солнечная, с зелёным шарфом', {
+      light: '#FFF2A8', mid: '#FFD54A', deep: '#E8A31C', side: '#C28212', rim: 'rgba(150,100,10,0.7)',
+      band: 'rgba(255,255,255,0.95)', seam: 'rgba(170,115,15,0.25)',
+      scarf: '#5BCB7A', scarfDark: '#359E58', scarfLight: 'rgba(200,245,210,0.8)',
+      hole1: '#7AB5E8', hole2: '#2A5A9E', holeShadow: 'rgba(110,70,5,0.5)', holeRim: '#FFF7DC',
+      valve: '#FFFBE6', valveRim: 'rgba(150,100,10,0.7)'
+    }),
+    makeSkin('night', 'Ночная', 200, 'Звёздное небо на боку', {
+      light: '#8FA2FF', mid: '#4A58C9', deep: '#242B7A', side: '#1A1F5C', rim: 'rgba(18,22,80,0.8)',
+      band: 'rgba(255,214,110,0.95)', seam: 'rgba(255,255,255,0.12)',
+      scarf: '#FFD25A', scarfDark: '#D99E2B', scarfLight: 'rgba(255,240,180,0.85)',
+      hole1: '#8FA5E8', hole2: '#2A3A7A', holeShadow: 'rgba(5,10,40,0.65)', holeRim: '#FFE9B0',
+      valve: '#FFE3B5', valveRim: 'rgba(30,30,80,0.8)',
+      face: '#FFF1CF', glint: '#FFD75E', stars: true, starColor: '#FFF4CF'
+    }),
+    makeSkin('rainbow', 'Радужная', 280, 'Все цвета зимы сразу', {
+      light: '#FFFFFF', mid: '#FFE9F2', deep: '#E8C6D8', side: '#C99BB8', rim: 'rgba(150,90,130,0.6)',
+      band: 'rgba(255,255,255,0.9)', seam: 'rgba(255,255,255,0.35)',
+      scarf: '#FFE066', scarfDark: '#E0A021', scarfLight: 'rgba(255,250,210,0.85)',
+      hole1: '#7AA7E8', hole2: '#2A4785', holeShadow: 'rgba(80,40,70,0.45)', holeRim: '#FFFFFF',
+      valve: '#FFFFFF', valveRim: 'rgba(150,90,130,0.6)',
+      face: '#2A1A0E', glint: '#FFFFFF', rainbow: true, facePlate: 'rgba(255,255,255,0.55)'
+    }),
+    makeSkin('frost', 'Снежная королева', 380, 'Ледяная красавица с короной', {
+      light: '#FFFFFF', mid: '#BFE9FF', deep: '#6DB9EC', side: '#3E8AC2', rim: 'rgba(40,110,170,0.7)',
+      band: 'rgba(255,255,255,0.95)', seam: 'rgba(70,145,205,0.25)',
+      scarf: '#B48CFF', scarfDark: '#8A61E0', scarfLight: 'rgba(230,215,255,0.85)',
+      hole1: '#9FD4FF', hole2: '#3468A8', holeShadow: 'rgba(30,80,130,0.5)', holeRim: '#FFFFFF',
+      valve: '#FFFFFF', valveRim: 'rgba(40,110,170,0.7)',
+      face: '#2A3350', glint: '#FFFFFF', crown: true
+    })
+  ];
+  var SKIN_MAP = {};
+  (function () {
+    for (var i = 0; i < SKINS.length; i++) SKIN_MAP[SKINS[i].id] = SKINS[i];
+  })();
+  function getSkin(id) { return SKIN_MAP[id] || SKINS[0]; }
+
   /* ---------- состояние игры ---------- */
   var S = {
     mode: 'menu',                 // menu | play | paused | over
@@ -70,12 +155,15 @@
     renderList: [],
     player: {
       x: 0, y: 0, r: 30, vx: 0, roll: 0, mood: 'normal', moodT: 0,
-      invuln: 0, slow: 0, shield: false, magnet: 0, hitR: 22
+      invuln: 0, slow: 0, shield: false, magnet: 0, hitR: 22,
+      lift: 0, boostT: 0, boostDur: 0, boostStartDist: 0, skin: null
     },
     hearts: 3, heartEls: [],
     score: 0, meters: 0, snow: 0, distance: 0, speed: 320, prog: 0,
+    wallet: 0, owned: ['classic'], skinId: 'classic', shopOpen: false,
+    flights: 0, lastFlightMeters: 0,
     rowTimer: 0.9, rowInterval: 0.92, lastGap: 0,
-    powerCooldown: 7, sinceHare: 0,
+    powerCooldown: 7, trampCooldown: 8, sinceHare: 0,
     shake: 0, flash: 0,
     best: Math.max(0, parseInt(storeGet(BEST_KEY, '0'), 10) || 0),
     newRecord: false, hits: 0, overT: 0, overTimer: 0,
@@ -451,24 +539,31 @@
   }
 
   var lastChips = null;
+  var lastWalletChipHidden = null;
   function syncHud() {
     var sc = S.meters + S.snow * 10;
     S.score = sc;
     var str = String(sc);
-    if (elScore.textContent !== str) elScore.textContent = str;
+    if (elScore && elScore.textContent !== str) elScore.textContent = str;
 
+    var active = S.mode === 'play' || S.mode === 'paused';
     var chips = '';
-    if (S.mode === 'play' || S.mode === 'paused') {
+    if (active) {
       var p = S.player;
+      if (p.boostT > 0) chips += '<span class="chip chip-boost">🚀 Полёт <b>' + Math.ceil(p.boostT) + 'с</b></span>';
       if (p.shield) chips += '<span class="chip chip-shield">🧊 Ледяной щит</span>';
       if (p.magnet > 0) chips += '<span class="chip chip-magnet">🧲 Магнит <b>' + Math.ceil(p.magnet) + 'с</b></span>';
-      if (p.slow > 0) chips += '<span class="chip chip-slow">❄ Сугроб: медленнее</span>';
+      if (p.slow > 0 && p.boostT <= 0) chips += '<span class="chip chip-slow">❄ Сугроб: медленнее</span>';
     }
     if (chips !== lastChips) {
-      elPowerups.innerHTML = chips;
-      elPowerups.classList.toggle('hidden', !chips);
+      if (elHudEffects) elHudEffects.innerHTML = chips;
       lastChips = chips;
     }
+    if (elHudWalletChip && lastWalletChipHidden !== !active) {
+      lastWalletChipHidden = !active;
+      elHudWalletChip.classList.toggle('hidden', lastWalletChipHidden);
+    }
+    if (elHudWallet && elHudWallet.textContent !== String(S.wallet)) elHudWallet.textContent = String(S.wallet);
   }
 
   function bumpScore() {
@@ -496,6 +591,153 @@
     if (on) window.Sfx.click();
   }
 
+  /* ============================ КОПИЛКА И СКИНЫ ============================ */
+
+  function syncWalletUI() {
+    var w = String(S.wallet);
+    if (elWalletCount) elWalletCount.textContent = w;
+    if (elShopWallet) elShopWallet.textContent = w;
+    if (elOverWallet) elOverWallet.textContent = w;
+    if (elHudWallet) elHudWallet.textContent = w;
+  }
+
+  function applySkin() {
+    S.player.skin = getSkin(S.skinId).colors;
+  }
+
+  function loadProgress() {
+    S.wallet = Math.max(0, parseInt(storeGet(WALLET_KEY, '0'), 10) || 0);
+    S.owned = ['classic'];
+    try {
+      var raw = JSON.parse(storeGet(OWNED_KEY, '[]'));
+      if (raw && raw.length) {
+        for (var i = 0; i < raw.length; i++) {
+          if (SKIN_MAP[raw[i]] && S.owned.indexOf(raw[i]) < 0) S.owned.push(raw[i]);
+        }
+      }
+    } catch (e) { /* повреждённое сохранение — начинаем с классики */ }
+    var saved = storeGet(SKIN_KEY, 'classic');
+    S.skinId = S.owned.indexOf(saved) >= 0 ? saved : 'classic';
+    applySkin();
+    syncWalletUI();
+  }
+
+  function saveProgress() {
+    storeSet(WALLET_KEY, S.wallet);
+    storeSet(OWNED_KEY, JSON.stringify(S.owned));
+    storeSet(SKIN_KEY, S.skinId);
+  }
+
+  /** Рисует ватрушку в небольшом canvas (превью скина или герой меню). */
+  function drawTube(cv, colors, opts) {
+    if (!cv || !cv.getContext) return;
+    var c = cv.getContext('2d');
+    if (!c) return;
+    opts = opts || {};
+    var size = cv.width || 160;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    var k = size / 160;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    Art.player(c, {
+      x: 80, y: opts.y == null ? 86 : opts.y, r: opts.r || 50, vx: 0, roll: opts.roll || 0.55,
+      mood: opts.mood || 'normal', invuln: 0, shield: false, magnet: 0, lift: 0, skin: colors
+    }, S.animT);
+  }
+
+  function drawHero() {
+    var skin = getSkin(S.skinId).colors;
+    var happy = Math.sin(S.animT * 0.9) > 0.55;
+    drawTube(elMenuHero, skin, {
+      y: 84 + Math.sin(S.animT * 1.7) * 2.5, r: 60, roll: S.animT * 0.7,
+      mood: happy ? 'happy' : 'normal'
+    });
+  }
+
+  function renderSkins() {
+    if (!elSkinGrid) return;
+    var html = '';
+    for (var i = 0; i < SKINS.length; i++) {
+      var sk = SKINS[i];
+      var owned = S.owned.indexOf(sk.id) >= 0;
+      var selected = S.skinId === sk.id;
+      var label, cls;
+      if (selected) { label = '✓ Выбран'; cls = 'selected'; }
+      else if (owned) { label = 'Выбрать'; cls = 'owned'; }
+      else { label = '❄ ' + sk.price; cls = 'buy'; }
+      html += '<div class="skin-card' + (selected ? ' selected' : '') + '" data-skin="' + sk.id + '">'
+        + '<canvas class="skin-preview" width="180" height="180" aria-hidden="true"></canvas>'
+        + '<div class="skin-name">' + sk.name + '</div>'
+        + '<div class="skin-desc">' + sk.desc + '</div>'
+        + '<button class="btn skin-btn ' + cls + '" type="button" data-skin="' + sk.id + '"'
+        + (selected ? ' aria-current="true"' : '')
+        + ' aria-label="' + (selected ? 'Скин ' + sk.name + ' выбран' : owned ? 'Выбрать скин ' + sk.name : 'Купить скин ' + sk.name + ' за ' + sk.price + ' снежинок') + '">'
+        + label + '</button>'
+        + '</div>';
+    }
+    elSkinGrid.innerHTML = html;
+    var cards = elSkinGrid.querySelectorAll('.skin-card');
+    for (var j = 0; j < cards.length; j++) {
+      var cv = cards[j].querySelector('canvas.skin-preview');
+      var sk2 = SKIN_MAP[cards[j].getAttribute('data-skin')];
+      if (cv && sk2) drawTube(cv, sk2.colors, { r: 50, y: 86, roll: 0.55 });
+    }
+  }
+
+  function openShop() {
+    if (S.mode !== 'menu') return;
+    S.shopOpen = true;
+    hideToast();
+    renderSkins();
+    syncWalletUI();
+    if (elSkins) elSkins.classList.remove('hidden');
+  }
+
+  function closeShop() {
+    S.shopOpen = false;
+    if (elSkins) elSkins.classList.add('hidden');
+    hideToast();
+    syncWalletUI();
+    drawHero();
+  }
+
+  function purchaseSkin(id) {
+    var sk = SKIN_MAP[id];
+    if (!sk) return { ok: false, reason: 'unknown' };
+    if (S.owned.indexOf(id) >= 0) return chooseSkin(id);
+    if (S.wallet < sk.price) {
+      if (window.Sfx) window.Sfx.deny();
+      showToast('Не хватает ' + (sk.price - S.wallet) + ' снежинок ❄');
+      if (elSkinGrid) {
+        var card = elSkinGrid.querySelector('.skin-card[data-skin="' + id + '"]');
+        if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+      }
+      return { ok: false, reason: 'not_enough', need: sk.price - S.wallet };
+    }
+    S.wallet -= sk.price;
+    S.owned.push(id);
+    S.skinId = id;
+    applySkin();
+    saveProgress();
+    if (window.Sfx) window.Sfx.power();
+    showToast('Куплено: ' + sk.name + '! 🎉');
+    renderSkins();
+    syncWalletUI();
+    return { ok: true, bought: true };
+  }
+
+  function chooseSkin(id) {
+    if (S.owned.indexOf(id) < 0) return { ok: false, reason: 'not_owned' };
+    if (S.skinId === id) return { ok: true, bought: false, same: true };
+    S.skinId = id;
+    applySkin();
+    saveProgress();
+    if (window.Sfx) window.Sfx.click();
+    renderSkins();
+    syncWalletUI();
+    return { ok: true, bought: false };
+  }
+
   /* ============================ РЕЖИМЫ ИГРЫ ============================ */
 
   function resetRun() {
@@ -508,11 +750,13 @@
     p.r = 30;
     p.vx = 0; p.roll = 0; p.mood = 'normal'; p.moodT = 0;
     p.invuln = 0; p.slow = 0; p.shield = false; p.magnet = 0;
+    p.lift = 0; p.boostT = 0; p.boostDur = 0; p.boostStartDist = 0;
     S.hearts = 3;
     S.distance = 0; S.meters = 0; S.snow = 0; S.score = 0; S.speed = 320; S.prog = 0;
     S.rowTimer = 0.95; S.rowInterval = 0.92;
     S.lastGap = view.bandX + view.bandW / 2;
-    S.powerCooldown = 7; S.sinceHare = 0;
+    S.powerCooldown = 7; S.trampCooldown = 8; S.sinceHare = 0;
+    S.flights = 0; S.lastFlightMeters = 0;
     S.shake = 0; S.flash = 0; S.combo = 0; S.comboT = 0; S.emitter = 0;
     S.hits = 0; S.overT = 0; S.gameT = 0; S.newRecord = false;
     S.frozen = false;
@@ -523,7 +767,9 @@
     try { canvas.classList.remove('dragging'); } catch (e) { /* ignore */ }
     if (elFlash) elFlash.style.opacity = '0';
     if (elScorePill) elScorePill.classList.remove('bump');
+    S.shopOpen = false;
     elMenu.classList.add('hidden');
+    elSkins.classList.add('hidden');
     elPause.classList.add('hidden');
     elOver.classList.add('hidden');
     elHud.classList.remove('hidden');
@@ -573,18 +819,23 @@
     p.r = 38;
     p.vx = 0; p.roll = 0; p.mood = 'normal'; p.moodT = 0;
     p.invuln = 0; p.slow = 0; p.shield = false; p.magnet = 0;
+    p.lift = 0; p.boostT = 0; p.boostDur = 0; p.boostStartDist = 0;
     S.keys.left = false; S.keys.right = false;
     S.pointer.active = false; S.pointer.id = null; S.pointer.targetX = 0;
     S.shake = 0; S.flash = 0;
+    S.shopOpen = false;
     try { canvas.classList.remove('dragging'); } catch (e) { /* ignore */ }
     if (elFlash) elFlash.style.opacity = '0';
     elHud.classList.add('hidden');
+    elSkins.classList.add('hidden');
     elPause.classList.add('hidden');
     elOver.classList.add('hidden');
     elMenu.classList.remove('hidden');
     hideToast();
     if (elMenuBest) elMenuBest.textContent = String(S.best);
+    syncWalletUI();
     syncHud();
+    drawHero();
   }
 
   function gameOver() {
@@ -596,6 +847,7 @@
     S.player.moodT = 0;
     S.player.invuln = 0;
     S.player.vx = 0;
+    S.player.lift = 0; S.player.boostT = 0; S.player.boostDur = 0;
     S.score = S.meters + S.snow * 10;
     S.newRecord = S.score > S.best;
     if (S.newRecord) {
@@ -617,6 +869,7 @@
     elOverDist.textContent = S.meters + ' м';
     elOverSnow.textContent = String(S.snow);
     elOverBest.textContent = String(S.best);
+    if (elOverWallet) elOverWallet.textContent = String(S.wallet);
     if (elRecord) elRecord.classList.toggle('hidden', !S.newRecord);
     elOver.classList.remove('hidden');
   }
@@ -673,8 +926,8 @@
     S.entities.push({ kind: 'snowflake', x: x, y: y, r: 13, seed: rand(1, 99) });
   }
 
-  function addPowerup(type, x, y) {
-    S.entities.push({ kind: 'power', type: type, x: x, y: y, r: 20, seed: rand(1, 99) });
+  function addPowerup(type, x, y, r) {
+    S.entities.push({ kind: 'power', type: type, x: x, y: y, r: r || (type === 'trampoline' ? 24 : 20), seed: rand(1, 99) });
   }
 
   function spawnHare(diff) {
@@ -718,21 +971,25 @@
       if (ob) placed.push(ob);
     }
 
-    // Бонус раз в ~17–26 секунд
+    // Трамплин (раз в ~20–30 с) или бонус (раз в ~17–26 с) — в безопасном коридоре ряда
+    S.trampCooldown -= S.rowInterval;
     S.powerCooldown -= S.rowInterval;
-    var power = null;
-    if (S.powerCooldown <= 0) {
+    var special = null;
+    if (S.trampCooldown <= 0 && S.gameT > 8) {
+      special = 'trampoline';
+      S.trampCooldown = 20 + Math.random() * 10;
+    } else if (S.powerCooldown <= 0) {
       S.powerCooldown = 17 + Math.random() * 9;
-      power = Math.random() < 0.5 ? 'shield' : 'magnet';
-      if (power === 'magnet' && S.player.magnet > 3) power = 'shield';
-      if (power === 'shield' && S.player.shield) power = 'magnet';
+      special = Math.random() < 0.5 ? 'shield' : 'magnet';
+      if (special === 'magnet' && S.player.magnet > 3) special = 'shield';
+      if (special === 'shield' && S.player.shield) special = 'magnet';
     }
 
-    // Снежинки и бонус — в безопасном коридоре ряда
+    // Снежинки и особый объект — в безопасном коридоре ряда
     var trail = Math.random() < 0.85 ? (2 + (Math.random() < 0.5 ? 1 : 0)) : 0;
     var xs = function (off) { return clamp(gap + off, bx + 20, bx + B - 20); };
-    if (power) {
-      addPowerup(power, gap, ySpawn);
+    if (special) {
+      addPowerup(special, gap, ySpawn, special === 'trampoline' ? 24 : 20);
       if (trail >= 2) { addSnowflake(xs(-60), ySpawn); addSnowflake(xs(60), ySpawn); }
       else if (trail === 1) { addSnowflake(xs(-60), ySpawn); }
     } else if (trail === 3) {
@@ -812,6 +1069,16 @@
   function onKeyDown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var code = e.code || '';
+    if (S.shopOpen) {
+      // в магазине клавиши не должны запускать игру из-под него
+      if (code === 'Escape' || e.key === 'Escape') {
+        closeShop();
+        e.preventDefault();
+      } else if (code === 'KeyM' || e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') {
+        if (!e.repeat) toggleSound();
+      }
+      return;
+    }
     if (isLeftKey(e)) {
       if (S.mode === 'play') { S.keys.left = true; S.pointer.active = false; }
       e.preventDefault();
@@ -856,11 +1123,13 @@
     S.prog = clamp((S.distance - 1200) / 26000, 0, 1);
     S.speed = 320 + 280 * S.prog;
     S.rowInterval = 0.92 - 0.26 * S.prog;
-    S.distance += S.speed * dt;
+    // в полёте с трамплина горка летит в BOOST_MULT раз быстрее
+    var flow = S.speed * (p.boostT > 0 ? BOOST_MULT : 1);
+    S.distance += flow * dt;
     S.meters = Math.floor(S.distance / 40);
-    S.scroll += S.speed * dt;
-    updateDecor(dt, S.speed);
-    updateAmbient(dt, S.speed);
+    S.scroll += flow * dt;
+    updateDecor(dt, flow);
+    updateAmbient(dt, flow);
 
     // таймеры
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
@@ -892,7 +1161,7 @@
     // сущности
     for (var i = S.entities.length - 1; i >= 0; i--) {
       var e = S.entities[i];
-      e.y += S.speed * dt;
+      e.y += flow * dt;
       if (e.kind === 'obstacle' && e.vx) e.x += e.vx * dt;
 
       // магнит притягивает снежинки
@@ -920,7 +1189,8 @@
           gone = true;
         }
       } else if (e.kind === 'obstacle') {
-        if (hitsObstacle(p, e, p.hitR)) {
+        // в полёте ватрушка летит над препятствиями — они не страшны
+        if (p.boostT <= 0 && hitsObstacle(p, e, p.hitR)) {
           if (e.harmless) {
             if (!e.touched) {
               e.touched = true;
@@ -951,18 +1221,59 @@
       return;
     }
 
+    // полёт с трамплина: таймер, высота и мягкое приземление
+    if (p.boostT > 0) {
+      p.boostT -= dt;
+      if (p.boostT <= 0) {
+        p.boostT = 0;
+        p.boostDur = 0;
+        p.lift = 0;
+        var gain = Math.max(0, Math.round((S.distance - p.boostStartDist) / 40));
+        S.lastFlightMeters = gain;
+        p.invuln = Math.max(p.invuln, 1.0);
+        p.mood = 'happy';
+        p.moodT = 0.5;
+        snowBurst(p.x, p.y + p.r * 0.5);
+        driftBurst(p.x, p.y + p.r * 0.3);
+        floatText(p.x, p.y - 64, '+' + gain + ' м', '#1E7FBF', 26);
+        if (window.Sfx) window.Sfx.land();
+        S.shake = Math.max(S.shake, 5);
+        flash('rgba(220,240,255,0.6)', 0.25);
+      } else {
+        var u = 1 - p.boostT / p.boostDur;
+        var e2 = clamp(Math.min(u, 1 - u) / 0.16, 0, 1);
+        p.lift = e2 * e2 * (3 - 2 * e2);
+      }
+    }
+
     // снежная пыль из-под ватрушки
     S.emitter -= dt;
     if (S.emitter <= 0) {
       S.emitter = 0.045;
-      addParticle({
-        x: p.x + rand(-p.r * 0.6, p.r * 0.6), y: p.y + p.r * 0.82,
-        vx: rand(-34, 34) - p.vx * 0.12, vy: S.speed * 0.52 + rand(0, 60), g: 0,
-        life: rand(0.28, 0.5), size: rand(1.6, 4.2), shape: 'circle', alpha: 0.85,
-        color: Math.random() < 0.5 ? '#FFFFFF' : '#C6E4FA'
-      });
+      if (p.boostT > 0) {
+        addParticle({
+          x: p.x + rand(-p.r * 0.7, p.r * 0.7), y: p.y + p.r * 0.5 + rand(-6, 10),
+          vx: rand(-40, 40) - p.vx * 0.1, vy: flow * 0.5 + rand(0, 90), g: 0,
+          life: rand(0.24, 0.45), size: rand(1.8, 4.6), shape: 'circle', alpha: 0.9,
+          color: Math.random() < 0.55 ? '#FFFFFF' : '#BFE9FF'
+        });
+        if (Math.random() < 0.4) {
+          addParticle({
+            x: p.x + rand(-p.r * 0.8, p.r * 0.8), y: p.y + p.r * 0.25,
+            vx: rand(-30, 30), vy: flow * 0.5 + rand(20, 80), g: 0,
+            life: rand(0.3, 0.5), size: rand(3.5, 6), shape: 'spark', color: '#FFFFFF'
+          });
+        }
+      } else {
+        addParticle({
+          x: p.x + rand(-p.r * 0.6, p.r * 0.6), y: p.y + p.r * 0.82,
+          vx: rand(-34, 34) - p.vx * 0.12, vy: flow * 0.52 + rand(0, 60), g: 0,
+          life: rand(0.28, 0.5), size: rand(1.6, 4.2), shape: 'circle', alpha: 0.85,
+          color: Math.random() < 0.5 ? '#FFFFFF' : '#C6E4FA'
+        });
+      }
     }
-    p.roll += (S.speed * dt / p.r) * 0.35 + p.vx * dt * 0.02;
+    p.roll += (flow * dt / p.r) * 0.35 + p.vx * dt * 0.02;
 
     updateParticles(dt);
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 26);
@@ -983,6 +1294,7 @@
       p.x = view.W / 2;
       p.roll += dt * 0.8;
       p.vx = Math.cos(S.animT * 1.1) * 60;
+      drawHero();
     } else if (S.mode === 'over') {
       S.overT += dt;
       updateParticles(dt);
@@ -1012,7 +1324,8 @@
     var list = S.renderList;
     list.length = 0;
     for (i = 0; i < S.entities.length; i++) list.push(S.entities[i]);
-    list.push(S.player);
+    var airborne = S.player.lift > 0.01 && S.mode === 'play';
+    if (!airborne) list.push(S.player);
     list.sort(function (a, b) { return a.y - b.y; });
     for (i = 0; i < list.length; i++) {
       var it = list[i];
@@ -1021,6 +1334,8 @@
       else if (it.kind === 'snowflake') Art.snowflake(ctx, it, S.animT);
       else if (it.kind === 'power') Art.power(ctx, it, S.animT);
     }
+    // в полёте ватрушка видна поверх всех препятствий
+    if (airborne) Art.player(ctx, S.player, S.animT);
 
     drawParticles();
     drawAmbient();
@@ -1054,6 +1369,9 @@
 
   function collectSnowflake(e) {
     S.snow += 1;
+    S.wallet += 1;
+    storeSet(WALLET_KEY, S.wallet);
+    syncWalletUI();
     S.combo = Math.min(12, S.combo + 1);
     S.comboT = 1.3;
     if (window.Sfx) window.Sfx.pickup(S.combo - 1);
@@ -1067,6 +1385,10 @@
 
   function collectPower(e) {
     var p = S.player;
+    if (e.type === 'trampoline') {
+      launchFlight(e);
+      return;
+    }
     if (window.Sfx) window.Sfx.power();
     if (e.type === 'shield') {
       p.shield = true;
@@ -1080,6 +1402,34 @@
       powerBurst(e.x, e.y, '#FFD76A');
     }
     if (p.invuln <= 0) { p.mood = 'happy'; p.moodT = 0.45; }
+    syncHud();
+  }
+
+  /** Трамплин: ватрушка подлетает и несётся вперёд, перепрыгивая препятствия. */
+  function launchFlight(e) {
+    var p = S.player;
+    S.flights += 1;
+    if (p.boostT > 0) {
+      // второй трамплин в полёте продлевает прыжок
+      p.boostT += BOOST_TIME;
+      p.boostDur += BOOST_TIME;
+    } else {
+      p.boostT = BOOST_TIME;
+      p.boostDur = BOOST_TIME;
+      p.boostStartDist = S.distance;
+      p.slow = 0;
+      p.invuln = 0;
+      p.lift = 0;
+    }
+    p.mood = 'happy';
+    p.moodT = 0.7;
+    if (window.Sfx) window.Sfx.trampoline();
+    showToast('Трамплин! Полетели! 🚀');
+    floatText(p.x, p.y - 60, 'Ух ты!', '#1F6FA8', 24);
+    powerBurst(e.x, e.y, '#FFE07A');
+    snowBurst(e.x, e.y);
+    S.shake = Math.max(S.shake, 7);
+    flash('rgba(190,235,255,0.85)', 0.45);
     syncHud();
   }
 
@@ -1215,6 +1565,26 @@
       if (window.Sfx) window.Sfx.click();
       goMenu();
     });
+    on('btn-skins', function () {
+      if (S.mode !== 'menu' || S.shopOpen) return;
+      if (window.Sfx) window.Sfx.click();
+      openShop();
+    });
+    on('btn-skins-close', function () {
+      if (!S.shopOpen) return;
+      if (window.Sfx) window.Sfx.click();
+      closeShop();
+    });
+    if (elSkinGrid) {
+      elSkinGrid.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.skin-btn') : null;
+        if (!btn) return;
+        var id = btn.getAttribute('data-skin');
+        if (!id) return;
+        if (S.owned.indexOf(id) >= 0) chooseSkin(id);
+        else purchaseSkin(id);
+      });
+    }
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -1256,10 +1626,17 @@
       speed: Math.round(S.speed * 10) / 10, prog: Math.round(S.prog * 1000) / 1000, distance: Math.round(S.distance),
       gameT: Math.round(S.gameT * 100) / 100, best: S.best, newRecord: S.newRecord, hits: S.hits,
       rowInterval: Math.round(S.rowInterval * 1000) / 1000, lastGap: Math.round(S.lastGap * 10) / 10,
+      wallet: S.wallet, skinId: S.skinId, owned: S.owned.slice(), shopOpen: !!S.shopOpen,
+      flights: S.flights, lastFlightMeters: S.lastFlightMeters,
+      trampCooldown: Math.round(S.trampCooldown * 10) / 10,
+      skins: SKINS.map(function (sk) {
+        return { id: sk.id, name: sk.name, price: sk.price, owned: S.owned.indexOf(sk.id) >= 0, selected: S.skinId === sk.id };
+      }),
       player: {
         x: Math.round(S.player.x * 10) / 10, y: S.player.y, r: S.player.r, vx: Math.round(S.player.vx),
         mood: S.player.mood, invuln: Math.round(S.player.invuln * 100) / 100,
-        shield: S.player.shield, magnet: Math.round(S.player.magnet * 100) / 100, slow: Math.round(S.player.slow * 100) / 100
+        shield: S.player.shield, magnet: Math.round(S.player.magnet * 100) / 100, slow: Math.round(S.player.slow * 100) / 100,
+        boostT: Math.round(S.player.boostT * 100) / 100, lift: Math.round((S.player.lift || 0) * 100) / 100
       },
       view: { W: Math.round(view.W * 10) / 10, H: VH, bandX: Math.round(view.bandX * 10) / 10, bandW: Math.round(view.bandW * 10) / 10, playerY: view.playerY, scale: Math.round(view.scale * 1000) / 1000, cssW: view.cssW, cssH: view.cssH },
       entities: ents, particles: S.particles.length
@@ -1319,8 +1696,54 @@
       return true;
     },
     spawnPower: function (type, xFrac, y) {
-      addPowerup(type === 'magnet' ? 'magnet' : 'shield', view.bandX + (xFrac == null ? 0.5 : xFrac) * view.bandW, y == null ? view.playerY - 120 : y);
+      var t = type === 'magnet' ? 'magnet' : (type === 'trampoline' ? 'trampoline' : 'shield');
+      addPowerup(t, view.bandX + (xFrac == null ? 0.5 : xFrac) * view.bandW, y == null ? view.playerY - 120 : y, t === 'trampoline' ? 24 : 20);
       return true;
+    },
+    spawnTrampoline: function (xFrac, y) {
+      addPowerup('trampoline', view.bandX + (xFrac == null ? 0.5 : xFrac) * view.bandW, y == null ? view.playerY - 120 : y, 24);
+      return true;
+    },
+    setWallet: function (n) {
+      S.wallet = Math.max(0, Math.floor(Number(n) || 0));
+      storeSet(WALLET_KEY, S.wallet);
+      syncWalletUI();
+      if (S.shopOpen) renderSkins();
+      return S.wallet;
+    },
+    addWallet: function (n) {
+      S.wallet = Math.max(0, S.wallet + Math.floor(Number(n) || 0));
+      storeSet(WALLET_KEY, S.wallet);
+      syncWalletUI();
+      if (S.shopOpen) renderSkins();
+      return S.wallet;
+    },
+    buySkin: function (id) { return purchaseSkin(id); },
+    selectSkin: function (id) { return chooseSkin(id); },
+    openShop: function () { openShop(); return S.shopOpen; },
+    closeShop: function () { closeShop(); return S.shopOpen; },
+    resetProgress: function () {
+      S.wallet = 0;
+      S.owned = ['classic'];
+      S.skinId = 'classic';
+      applySkin();
+      saveProgress();
+      syncWalletUI();
+      if (S.shopOpen) renderSkins();
+      return snapshot();
+    },
+    setBoost: function (sec) {
+      var p = S.player, t = Math.max(0, Number(sec) || 0);
+      if (t > 0) {
+        p.boostT = t;
+        p.boostDur = t;
+        p.boostStartDist = S.distance;
+      } else {
+        p.boostT = 0;
+        p.boostDur = 0;
+        p.lift = 0;
+      }
+      return p.boostT;
     },
     addSnow: function (n) { S.snow += n; syncHud(); return S.snow; },
     clearEntities: function () { S.entities.length = 0; },
@@ -1342,11 +1765,13 @@
   function init() {
     buildHearts();
     syncSoundButtons();
+    loadProgress();
     initEvents();
     resize();
     S.mode = 'menu';
     goMenu();
     syncHud();
+    drawHero();
     window.requestAnimationFrame(frame);
   }
 
