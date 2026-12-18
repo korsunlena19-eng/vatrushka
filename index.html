@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#BFE3FA">
+  <meta name="description" content="Ватрушка: Зимний спуск — весёлая игра для детей и взрослых. Управляй надувной ватрушкой, объезжай ёлки, снеговиков, санки и зайцев, собирай снежинки, ледяной щит и магнит. Играется в браузере на компьютере и телефоне.">
+  <meta property="og:title" content="Ватрушка: Зимний спуск">
+  <meta property="og:description" content="Помоги надувной ватрушке съехать с горки: объезжай препятствия, собирай снежинки и береги сердечки!">
+  <meta property="og:type" content="website">
+  <title>Ватрушка: Зимний спуск</title>
+  <link rel="icon" type="image/svg+xml" href="assets/vatrushka.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="Заснеженная горка, по которой катится надувная ватрушка"></canvas>
+    <div id="flash" aria-hidden="true"></div>
+
+    <!-- Счёт, сердечки и кнопки во время игры -->
+    <header id="hud" class="hidden">
+      <div class="hud-slot hud-left">
+        <div id="hearts" class="pill hearts" role="img" aria-label="Жизни: 3 из 3"></div>
+      </div>
+      <div class="hud-slot hud-center">
+        <div class="pill score-pill"><span class="score-cap">Очки</span><b id="score">0</b></div>
+      </div>
+      <div class="hud-slot hud-right">
+        <button id="btn-sound" class="round-btn" type="button" aria-label="Выключить звук" title="Звук (M)">🔊</button>
+        <button id="btn-pause" class="round-btn" type="button" aria-label="Пауза" title="Пауза (P)">⏸</button>
+      </div>
+    </header>
+
+    <div id="powerups" class="powerups" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Главное меню -->
+    <section id="menu" class="screen menu-screen" aria-label="Главное меню">
+      <div class="menu-inner">
+        <div class="menu-art" aria-hidden="true">
+          <img src="assets/vatrushka.svg" alt="" width="150" height="150" draggable="false">
+        </div>
+        <div class="kicker">весёлый спуск с горки</div>
+        <h1>
+          <span class="title-main">Ватрушка</span>
+          <span class="title-sub">Зимний спуск</span>
+        </h1>
+        <p class="lead">Помоги надувной ватрушке съехать с горки: объезжай ёлки, снеговиков и зайцев, собирай снежинки и береги сердечки!</p>
+        <ul class="how">
+          <li><span class="how-icon keys"><kbd>←</kbd><kbd>→</kbd></span><span>или <kbd>A</kbd>&nbsp;<kbd>D</kbd> на клавиатуре</span></li>
+          <li><span class="how-icon">👆</span><span>на телефоне — веди пальцем влево и вправо</span></li>
+        </ul>
+        <button id="btn-play" class="btn btn-primary btn-xl" type="button">▶ С горки!</button>
+        <div class="menu-best">🏆 Рекорд: <b id="menu-best">0</b></div>
+        <p class="menu-note">Сугробы не ранят, но замедляют. А заяц перебегает склон — уступи ему дорогу!</p>
+      </div>
+    </section>
+
+    <!-- Пауза -->
+    <section id="pause" class="screen pause-screen hidden" aria-label="Пауза">
+      <div class="panel">
+        <div class="panel-emoji" aria-hidden="true">⏸</div>
+        <h2>Пауза</h2>
+        <p>Ватрушка притормозила у сугроба.</p>
+        <button id="btn-resume" class="btn btn-primary btn-big" type="button">▶ Продолжить</button>
+        <div class="row-btns">
+          <button id="btn-restart-pause" class="btn" type="button">↻ Заново</button>
+          <button id="btn-menu-pause" class="btn" type="button">🏠 В меню</button>
+        </div>
+        <button id="btn-sound-pause" class="link-btn" type="button">Звук: включён</button>
+        <div class="hint">P или Esc — продолжить</div>
+      </div>
+    </section>
+
+    <!-- Проигрыш -->
+    <section id="over" class="screen over-screen hidden" aria-label="Игра окончена">
+      <div class="panel">
+        <div class="panel-emoji" id="over-emoji" aria-hidden="true">❄️</div>
+        <div id="record-badge" class="record-badge hidden">🎉 Новый рекорд!</div>
+        <h2 id="over-title">Ой! Ватрушка устала</h2>
+        <p id="over-sub">Снег мягкий, всё в порядке — попробуй ещё раз!</p>
+        <div class="stats">
+          <div class="stat"><span>Очки</span><b id="over-score">0</b></div>
+          <div class="stat"><span>Съехала</span><b id="over-dist">0 м</b></div>
+          <div class="stat"><span>Снежинок</span><b id="over-snow">0</b></div>
+          <div class="stat"><span>Рекорд</span><b id="over-best">0</b></div>
+        </div>
+        <button id="btn-again" class="btn btn-primary btn-xl" type="button">↻ Ещё раз</button>
+        <button id="btn-menu-over" class="btn" type="button">🏠 В меню</button>
+      </div>
+    </section>
+
+    <noscript><div class="noscript">Для игры нужен включённый JavaScript.</div></noscript>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
